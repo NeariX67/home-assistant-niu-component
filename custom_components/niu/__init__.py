@@ -13,7 +13,17 @@ from .coordinator import NiuDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["sensor", "binary_sensor", "device_tracker", "lock", "switch", "select", "camera", "number"]
+PLATFORMS = [
+    "sensor",
+    "binary_sensor",
+    "device_tracker",
+    "lock",
+    "switch",
+    "select",
+    "camera",
+    "number",
+    "button",
+]
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -41,7 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except NiuApiError as err:
         raise ConfigEntryNotReady(f"Unable to connect to Niu: {err}") from err
 
-    coordinator = NiuDataUpdateCoordinator(hass, api)
+    coordinator = NiuDataUpdateCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})

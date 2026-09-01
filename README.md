@@ -14,6 +14,9 @@ Now this integration is _asynchronous_ and it is easy installable via config flo
 * Added a select entity to remotely set the charging limit percentage (80/85/90/95/100%), for scooters that support it.
 * Added disabled-by-default diagnostic sensors for the scooter's reported minimum/maximum charging power range, for scooters that expose a charging power setting.
 * Added a number entity to remotely set the scooter's horn/alert volume, for scooters that report a maximum volume.
+* Added a select entity to remotely set the sound-effect theme (Standard/Techno/Gaming, as named by the Niu app itself), for scooters that offer them.
+* Added a "Refresh" button that polls the Niu cloud API right away instead of waiting for the next cycle — useful in an automation that changes the volume or sound theme, or that fires when you are about to ride (e.g. when the garage door closes).
+* Added a disabled-by-default "Update Interval" number entity to change how often the cloud API is polled (1-1440 minutes, default 10). Enable it only if you want to deviate from the default, e.g. to throttle requests overnight; the value is remembered across restarts.
 * Now it will generate automatically a Niu device so all the sensors and the camera will grouped
 ![auto device](images/niu_integration_device.png)
 * A camera entity is created automatically, showing the rendered image of your last track.

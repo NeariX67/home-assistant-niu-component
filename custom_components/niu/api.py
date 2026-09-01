@@ -255,6 +255,10 @@ class NiuApi:
         """Set the horn/alert volume level (0 to `sound_volume_max`)."""
         return self.post_sound({"cur_sound_volume": str(value)})
 
+    def set_sound_theme(self, value: str):
+        """Set the sound-effect theme. `value` must be a key of `sound_theme_options`."""
+        return self.post_sound({"cur_sound_type": str(value)})
+
     # -- Parsed data access -------------------------------------------------
 
     @property
@@ -347,6 +351,31 @@ class NiuApi:
     def sound_volume_max(self) -> int | None:
         """The maximum horn/alert volume level this scooter supports (range is 0 to this)."""
         return as_int(self.data_sound.get("sup_sound_volume_max"))
+
+    @property
+    def sound_theme_current(self) -> str | None:
+        """The raw current sound-effect theme (what `set_sound_theme` expects back)."""
+        value = self.data_sound.get("cur_sound_type")
+        return str(value) if value not in (None, "") else None
+
+    @property
+    def sound_theme_options(self) -> dict[str, str]:
+        """The sound-effect themes this scooter offers, as {raw value: display name}.
+
+        The API names them itself (Standard/Techno/Gaming), which is what the Niu
+        app shows. Empty if this scooter doesn't offer sound-effect themes.
+        """
+        options = {}
+        for theme in self.data_sound.get("sup_sound_type_infos") or []:
+            if not isinstance(theme, dict) or theme.get("sound_type") is None:
+                continue
+            value = str(theme["sound_type"])
+            options[value] = str(theme.get("sound_name") or value)
+        return options
+
+    def supports_sound_theme(self) -> bool:
+        """Whether this scooter offers selectable sound-effect themes."""
+        return bool(self.sound_theme_options)
 
     # -- Polling --------------------------------------------------------
 

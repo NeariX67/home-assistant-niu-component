@@ -1,15 +1,15 @@
-"""Charging-power and vehicle-volume number entities for the Niu integration."""
+"""Charging-power, volume and polling-interval numbers for the Niu integration."""
 from __future__ import annotations
 
 import logging
 
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory, UnitOfPower
+from homeassistant.const import EntityCategory, UnitOfPower, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import DOMAIN, MAX_UPDATE_INTERVAL, MIN_UPDATE_INTERVAL
 from .coordinator import NiuDataUpdateCoordinator
 from .entity import NiuEntity
 
@@ -25,6 +25,7 @@ async def async_setup_entry(
         entities.append(NiuChargePowerNumber(coordinator))
     if coordinator.api.sound_volume_max:
         entities.append(NiuVolumeNumber(coordinator))
+    entities.append(NiuUpdateIntervalNumber(coordinator))
     async_add_entities(entities)
 
 
@@ -94,4 +95,40 @@ class NiuVolumeNumber(NiuEntity, NumberEntity):
         await self.hass.async_add_executor_job(self.api.set_volume, int(value))
         self._attr_native_value = int(value)
         self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
+
+
+class NiuUpdateIntervalNumber(NiuEntity, NumberEntity):
+    """Sets how often the Niu cloud API is polled, in minutes.
+
+    Disabled by default: enable it only to deviate from the default interval, for
+    instance to throttle requests overnight.
+    """
+
+    _attr_name = "Update Interval"
+    _attr_icon = "mdi:timer-sync-outline"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
+    _attr_device_class = NumberDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_native_min_value = MIN_UPDATE_INTERVAL
+    _attr_native_max_value = MAX_UPDATE_INTERVAL
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+
+    def __init__(self, coordinator: NiuDataUpdateCoordinator) -> None:
+        super().__init__(coordinator, "update_interval")
+
+    @property
+    def native_value(self) -> float:
+        # Read straight off the coordinator rather than cached in _update_from_data:
+        # this setting isn't part of the polled data.
+        return self.coordinator.update_interval_minutes
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.coordinator.set_update_interval_minutes(int(value))
+        self.async_write_ha_state()
+        # Not just to pick up fresh data: completing a refresh is what re-arms the
+        # poll timer, so without this a shortened interval would only start
+        # applying after the already-scheduled poll finally fires.
         await self.coordinator.async_request_refresh()

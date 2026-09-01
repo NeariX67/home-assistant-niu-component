@@ -22,8 +22,16 @@ CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
 CONF_SCOOTER_ID = "scooter_id"
 CONF_AUTH = "conf_auth"
+CONF_UPDATE_INTERVAL = "update_interval"
 
 DEFAULT_SCOOTER_ID = 0
+
+# How often the Niu cloud API is polled, in minutes. Adjustable at runtime through
+# the (disabled-by-default) "Update Interval" number entity, e.g. to throttle
+# requests overnight; the chosen value is persisted in the config entry's options.
+DEFAULT_UPDATE_INTERVAL = 10
+MIN_UPDATE_INTERVAL = 1
+MAX_UPDATE_INTERVAL = 1440
 
 # Newer Niu models (e.g. dual/triple swappable-battery scooters) can report
 # up to three battery compartments in the battery_info API response.
