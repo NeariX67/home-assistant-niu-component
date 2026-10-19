@@ -16,6 +16,7 @@ Now this integration is _asynchronous_ and it is easy installable via config flo
 * Added a number entity to remotely set the scooter's horn/alert volume, for scooters that report a maximum volume.
 * Added a select entity to remotely set the sound-effect theme (Standard/Techno/Gaming, as named by the Niu app itself), for scooters that offer them.
 * Added a "Refresh" button that polls the Niu cloud API right away instead of waiting for the next cycle — useful in an automation that changes the volume or sound theme, or that fires when you are about to ride (e.g. when the garage door closes).
+* A battery compartment that is currently empty is no longer reported as a battery sitting at 0%: its per-battery sensors read "unknown", and the averaged "Battery SOC" sensor skips it, so riding a two-battery scooter with a single battery no longer halves the reported charge.
 * Added a disabled-by-default "Update Interval" number entity to change how often the cloud API is polled (1-1440 minutes, default 10). Enable it only if you want to deviate from the default, e.g. to throttle requests overnight; the value is remembered across restarts.
 * Now it will generate automatically a Niu device so all the sensors and the camera will grouped
 ![auto device](images/niu_integration_device.png)

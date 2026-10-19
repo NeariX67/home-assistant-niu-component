@@ -58,14 +58,42 @@ def _charge_power_range(api: NiuApi, index: int) -> str | None:
 
 
 def _battery_soc_average(api: NiuApi) -> int | None:
-    """Average state of charge across all battery compartments, rounded down."""
+    """Average state of charge across the installed batteries, rounded down.
+
+    Only the compartments that actually hold a battery count: an empty one still
+    appears in the API response reporting 0%, which would halve the average on a
+    two-compartment scooter being ridden with a single battery.
+    """
     charges = [
-        as_float(api.battery(c).get("batteryCharging")) for c in api.battery_compartments()
+        as_float(api.battery(c).get("batteryCharging"))
+        for c in api.battery_compartments()
+        if api.battery_is_connected(c)
     ]
     charges = [c for c in charges if c is not None]
     if not charges:
         return None
     return math.floor(sum(charges) / len(charges))
+
+
+def _battery_value(
+    compartment: str,
+    field: str,
+    parse: Callable[[object], StateType] | None = None,
+) -> Callable[[NiuApi], StateType]:
+    """Read one field of a battery compartment, or None if it holds no battery.
+
+    An empty compartment keeps reporting zeroed and stale values for every field,
+    so none of them say anything about a battery until one is back in there.
+    Reporting them as unknown also keeps the zeroes out of long-term statistics.
+    """
+
+    def value_fn(api: NiuApi) -> StateType:
+        if not api.battery_is_connected(compartment):
+            return None
+        value = api.battery(compartment).get(field)
+        return parse(value) if parse else value
+
+    return value_fn
 
 
 def _battery_sensors(compartment: str) -> list[NiuSensorEntityDescription]:
@@ -78,7 +106,7 @@ def _battery_sensors(compartment: str) -> list[NiuSensorEntityDescription]:
             device_class=SensorDeviceClass.BATTERY,
             native_unit_of_measurement=PERCENTAGE,
             state_class=SensorStateClass.MEASUREMENT,
-            value_fn=lambda api, c=compartment: api.battery(c).get("batteryCharging"),
+            value_fn=_battery_value(compartment, "batteryCharging"),
         ),
         NiuSensorEntityDescription(
             key=f"battery_{letter}_health",
@@ -86,7 +114,7 @@ def _battery_sensors(compartment: str) -> list[NiuSensorEntityDescription]:
             native_unit_of_measurement=PERCENTAGE,
             state_class=SensorStateClass.MEASUREMENT,
             icon="mdi:heart-pulse",
-            value_fn=lambda api, c=compartment: as_float(api.battery(c).get("gradeBattery")),
+            value_fn=_battery_value(compartment, "gradeBattery", as_float),
         ),
         NiuSensorEntityDescription(
             key=f"battery_{letter}_temperature",
@@ -94,28 +122,28 @@ def _battery_sensors(compartment: str) -> list[NiuSensorEntityDescription]:
             device_class=SensorDeviceClass.TEMPERATURE,
             native_unit_of_measurement=UnitOfTemperature.CELSIUS,
             state_class=SensorStateClass.MEASUREMENT,
-            value_fn=lambda api, c=compartment: api.battery(c).get("temperature"),
+            value_fn=_battery_value(compartment, "temperature"),
         ),
         NiuSensorEntityDescription(
             key=f"battery_{letter}_temperature_description",
             name=f"Battery {compartment} Temperature Description",
             entity_category=EntityCategory.DIAGNOSTIC,
             icon="mdi:thermometer-alert",
-            value_fn=lambda api, c=compartment: api.battery(c).get("temperatureDesc"),
+            value_fn=_battery_value(compartment, "temperatureDesc"),
         ),
         NiuSensorEntityDescription(
             key=f"battery_{letter}_charge_cycles",
             name=f"Battery {compartment} Charge Cycles",
             state_class=SensorStateClass.TOTAL_INCREASING,
             icon="mdi:battery-sync",
-            value_fn=lambda api, c=compartment: as_int(api.battery(c).get("chargedTimes")),
+            value_fn=_battery_value(compartment, "chargedTimes", as_int),
         ),
         NiuSensorEntityDescription(
             key=f"battery_{letter}_used_today",
             name=f"Battery {compartment} Used Today",
             native_unit_of_measurement=PERCENTAGE,
             icon="mdi:battery-arrow-down",
-            value_fn=lambda api, c=compartment: api.battery(c).get("energyConsumedTody"),
+            value_fn=_battery_value(compartment, "energyConsumedTody"),
         ),
         NiuSensorEntityDescription(
             key=f"battery_{letter}_bms_id",
@@ -123,7 +151,7 @@ def _battery_sensors(compartment: str) -> list[NiuSensorEntityDescription]:
             entity_category=EntityCategory.DIAGNOSTIC,
             entity_registry_enabled_default=False,
             icon="mdi:identifier",
-            value_fn=lambda api, c=compartment: api.battery(c).get("bmsId"),
+            value_fn=_battery_value(compartment, "bmsId"),
         ),
     ]
 

@@ -302,6 +302,25 @@ class NiuApi:
         batteries = self.data_battery.get("batteries") or {}
         return batteries.get(f"compartment{compartment}") or {}
 
+    def battery_is_connected(self, compartment: str) -> bool:
+        """Whether a battery is actually installed in one compartment (A/B/C).
+
+        An empty compartment keeps showing up in both payloads, reporting 0% charge,
+        so anything aggregating across batteries has to skip it. Both battery_info
+        and the live-status payload carry this flag and they can lag behind each
+        other right after a battery is swapped, so treat a compartment as empty as
+        soon as either one says so. A scooter that reports the flag in neither is
+        assumed to have its battery in, as this integration assumed throughout.
+        """
+        live_batteries = self.data_moto.get("batteries") or {}
+        live = live_batteries.get(f"compartment{compartment}") or {}
+        flags = [
+            data["isConnected"]
+            for data in (self.battery(compartment), live)
+            if "isConnected" in data
+        ]
+        return all(is_truthy_flag(flag) for flag in flags)
+
     def is_acc_on(self) -> bool:
         # Niu's API has been observed returning this as either a number or a numeric string.
         return self.data_moto.get("isAccOn") in (1, "1", True)

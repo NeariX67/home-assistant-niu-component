@@ -36,7 +36,9 @@ def _battery_binary_sensors(compartment: str) -> list[NiuBinarySensorEntityDescr
             name=f"Battery {compartment} Connected",
             device_class=BinarySensorDeviceClass.CONNECTIVITY,
             entity_category=EntityCategory.DIAGNOSTIC,
-            value_fn=lambda api, c=compartment: bool(api.battery(c).get("isConnected")),
+            # Same check the SOC average uses, so the two can't contradict
+            # each other over whether a battery is in the compartment.
+            value_fn=lambda api, c=compartment: api.battery_is_connected(c),
         ),
     ]
 
