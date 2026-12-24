@@ -12,6 +12,11 @@ CMD_API_URI = "/v5/cmd/creat"
 ALIGN_API_URI = "/v5/scooter/car_machine/align"
 SOUND_API_URI = "/v5/scooter/sound/theme"
 
+# (connect, read) timeout in seconds for every Niu cloud request. Without it a
+# connection that dies mid-request (e.g. a flaky mobile uplink) blocks the
+# executor thread forever, so the coordinator silently never polls again.
+REQUEST_TIMEOUT = (10, 30)
+
 CMD_ACC_ON = "acc_on"
 CMD_ACC_OFF = "acc_off"
 CMD_FORTIFICATION_ON = "fortification_on"

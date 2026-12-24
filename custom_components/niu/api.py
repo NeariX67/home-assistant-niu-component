@@ -22,6 +22,7 @@ from .const import (
     MOTOINFO_LIST_API_URI,
     MOTOR_BATTERY_API_URI,
     MOTOR_INDEX_API_URI,
+    REQUEST_TIMEOUT,
     SOUND_API_URI,
     TRACK_LIST_API_URI,
 )
@@ -94,7 +95,7 @@ class NiuApi:
             "app_id": "niu_ktdrr960",
         }
         try:
-            r = requests.post(url, data=data)
+            r = requests.post(url, data=data, timeout=REQUEST_TIMEOUT)
         except requests.RequestException as err:
             _LOGGER.error("Error logging in to Niu: %s", err)
             return False
@@ -108,7 +109,7 @@ class NiuApi:
         url = API_BASE_URL + path
         headers = {"token": self.token}
         try:
-            r = requests.get(url, headers=headers, data=[])
+            r = requests.get(url, headers=headers, data=[], timeout=REQUEST_TIMEOUT)
         except requests.RequestException:
             return False
         if r.status_code != 200:
@@ -128,7 +129,7 @@ class NiuApi:
         url = API_BASE_URL + path
         params = {"sn": self.sn}
         try:
-            r = requests.get(url, headers=self._headers(), params=params)
+            r = requests.get(url, headers=self._headers(), params=params, timeout=REQUEST_TIMEOUT)
         except requests.RequestException:
             return False
         if r.status_code != 200:
@@ -142,7 +143,7 @@ class NiuApi:
         url = API_BASE_URL + path
         headers = {"token": self.token, "Accept-Language": self.language}
         try:
-            r = requests.post(url, headers=headers, params={}, data={"sn": self.sn})
+            r = requests.post(url, headers=headers, params={}, data={"sn": self.sn}, timeout=REQUEST_TIMEOUT)
         except requests.RequestException:
             return False
         if r.status_code != 200:
@@ -167,6 +168,7 @@ class NiuApi:
                 headers=headers,
                 params={},
                 json={"index": "0", "pagesize": 10, "sn": self.sn},
+                timeout=REQUEST_TIMEOUT,
             )
         except requests.RequestException:
             return False
@@ -181,7 +183,7 @@ class NiuApi:
         url = API_BASE_URL + CMD_API_URI
         data = {"token": self.token, "sn": self.sn, "type": cmd}
         try:
-            r = requests.post(url, headers=self._headers(), data=data)
+            r = requests.post(url, headers=self._headers(), data=data, timeout=REQUEST_TIMEOUT)
         except requests.RequestException:
             return False
         if r.status_code != 200:
@@ -218,7 +220,7 @@ class NiuApi:
         url = API_BASE_URL + ALIGN_API_URI
         data = {"sn": self.sn, "db_cmd_type": "1", **fields}
         try:
-            r = requests.post(url, headers=self._headers(), json=data)
+            r = requests.post(url, headers=self._headers(), json=data, timeout=REQUEST_TIMEOUT)
         except requests.RequestException:
             return False
         if r.status_code != 200:
@@ -241,7 +243,7 @@ class NiuApi:
         url = API_BASE_URL + SOUND_API_URI
         data = {"sn": self.sn, "db_cmd_type": "1", **fields}
         try:
-            r = requests.post(url, headers=self._headers(), json=data)
+            r = requests.post(url, headers=self._headers(), json=data, timeout=REQUEST_TIMEOUT)
         except requests.RequestException:
             return False
         if r.status_code != 200:
