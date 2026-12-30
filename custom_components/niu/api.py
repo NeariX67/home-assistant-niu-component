@@ -300,9 +300,22 @@ class NiuApi:
         return [c for c in BATTERY_COMPARTMENTS if f"compartment{c}" in batteries]
 
     def battery(self, compartment: str) -> dict:
-        """Return the raw battery_info payload for one compartment (A/B/C)."""
+        """Return the battery data for one compartment (A/B/C).
+
+        Normally the battery_info payload. Some scooters (seen on an NQiX 500 in
+        December 2026) get a stale battery_info that reports the compartment as
+        empty (isConnected false, no charge, temperature 0) while the live-status
+        payload still has the battery with its charge. In that case use the live
+        compartment data, so the battery is not treated as missing.
+        """
         batteries = self.data_battery.get("batteries") or {}
-        return batteries.get(f"compartment{compartment}") or {}
+        data = batteries.get(f"compartment{compartment}") or {}
+        live = (self.data_moto.get("batteries") or {}).get(f"compartment{compartment}") or {}
+        if not is_truthy_flag(data.get("isConnected", True)) and is_truthy_flag(
+            live.get("isConnected", False)
+        ):
+            return live
+        return data
 
     def battery_is_connected(self, compartment: str) -> bool:
         """Whether a battery is actually installed in one compartment (A/B/C).
