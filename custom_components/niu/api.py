@@ -295,9 +295,18 @@ class NiuApi:
         return (self.dataSound or {}).get("data") or {}
 
     def battery_compartments(self) -> list[str]:
-        """Return the letters (A/B/C) of the battery compartments this scooter reports."""
+        """Return the letters (A/B/C) of the battery compartments this scooter reports.
+
+        Takes both payloads into account, so the battery sensors are still created
+        when battery_info fails or comes back without any compartment.
+        """
         batteries = self.data_battery.get("batteries") or {}
-        return [c for c in BATTERY_COMPARTMENTS if f"compartment{c}" in batteries]
+        live = self.data_moto.get("batteries") or {}
+        return [
+            c
+            for c in BATTERY_COMPARTMENTS
+            if f"compartment{c}" in batteries or f"compartment{c}" in live
+        ]
 
     def battery(self, compartment: str) -> dict:
         """Return the battery data for one compartment (A/B/C).
@@ -305,12 +314,15 @@ class NiuApi:
         Normally the battery_info payload. Some scooters (seen on an NQiX 500 in
         December 2026) get a stale battery_info that reports the compartment as
         empty (isConnected false, no charge, temperature 0) while the live-status
-        payload still has the battery with its charge. In that case use the live
-        compartment data, so the battery is not treated as missing.
+        payload still has the battery with its charge. In that case, or when
+        battery_info has nothing for the compartment, use the live data, so the
+        battery is not treated as missing.
         """
         batteries = self.data_battery.get("batteries") or {}
         data = batteries.get(f"compartment{compartment}") or {}
         live = (self.data_moto.get("batteries") or {}).get(f"compartment{compartment}") or {}
+        if not data:
+            return live
         if not is_truthy_flag(data.get("isConnected", True)) and is_truthy_flag(
             live.get("isConnected", False)
         ):
@@ -432,13 +444,18 @@ class NiuApi:
         self.dataSound = self.get_info(SOUND_API_URI)
 
     def update_all(self):
-        """Refresh every endpoint used by this integration in one pass."""
-        self.updateBat()
+        """Refresh every endpoint used by this integration in one pass.
+
+        Only the live-status payload (index_info) is required. It is fetched first,
+        so an outage costs a single request timeout. If another endpoint fails,
+        only the sensors that read from it lose their value.
+        """
         self.updateMoto()
+        if not self.dataMoto:
+            raise NiuApiError("Niu API returned no live data")
+        self.updateBat()
         self.updateMotoInfo()
         self.updateTrackInfo()
-        if not (self.dataBat and self.dataMoto and self.dataMotoInfo and self.dataTrackInfo):
-            raise NiuApiError("Niu API returned an incomplete response")
         # Best-effort: not every scooter model exposes these endpoints, so a
         # failure here shouldn't take down the rest of the integration.
         self.updateAlign()
